@@ -15,6 +15,11 @@ python precompute_library.py --library path/to/library.smi
 streamlit run app.py
 ```
 
+The bundled library is e-Drug3D: 2,136 FDA-approved drugs (2,162 records, 23
+of which RDKit cannot parse and 3 more that fail descriptor calculation).
+Rebuild it with `python precompute_library.py --library fda_drugs.sdf`, which
+takes about 4 minutes.
+
 The precompute step writes `library_cache.npz`. It accepts either an SDF or a
 `.smi` file (one molecule per line: SMILES, then an optional name, whitespace
 separated). Roughly 40 seconds per 1,000 molecules. It must be run before the app starts — 3D embedding for

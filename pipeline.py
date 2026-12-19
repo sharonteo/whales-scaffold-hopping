@@ -129,8 +129,25 @@ def load_library_molecules(path: str) -> list[tuple[Chem.Mol, str]]:
     for m in Chem.SDMolSupplier(path):
         if m is None:
             continue
-        pairs.append((m, m.GetProp("_Name") if m.HasProp("_Name") else ""))
+        pairs.append((m, _best_name(m)))
     return pairs
+
+
+def _best_name(mol: Chem.Mol) -> str:
+    """Molecule title, or a common name/ID property if the title is empty.
+
+    SDFs vary: some carry the name as the record title, others only in a
+    property field such as <name> or <ID>.
+    """
+    title = mol.GetProp("_Name").strip() if mol.HasProp("_Name") else ""
+    if title:
+        return title
+    props = mol.GetPropsAsDict()
+    for key in ("name", "NAME", "Name", "generic_name", "ID", "id"):
+        value = str(props.get(key, "")).strip()
+        if value:
+            return value
+    return ""
 
 
 def build_library(path: str, progress=None) -> Library:
@@ -141,6 +158,7 @@ def build_library(path: str, progress=None) -> Library:
     """
     pairs = load_library_molecules(path)
     mols_2d = [m for m, _ in pairs]
+    mol_names = [n for _, n in pairs]
     mols_3d = []
     for m, _ in pairs:
         prepared, err = tools.prepare_mol(Chem.Mol(m))
@@ -158,7 +176,7 @@ def build_library(path: str, progress=None) -> Library:
             _, labels = compute_whales(m3d)
         rows.append(x)
         smiles.append(Chem.MolToSmiles(m2d))
-        names.append(m2d.GetProp("_Name") if m2d.HasProp("_Name") else "")
+        names.append(mol_names[i])
         if progress is not None:
             progress(i + 1, len(mols_2d))
 
