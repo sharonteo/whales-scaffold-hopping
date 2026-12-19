@@ -21,8 +21,7 @@ from pipeline import (
     screen,
 )
 
-ENGLERIN_A = ('C[C@@H]1CC[C@@H]2[C@@H]1[C@@H]([C@@]3(C[C@H]([C@]2(O3)C)OC(=O)CO)'
-              'C(C)C)OC(=O)/C=C/c4ccccc4')
+LUTEOLIN = "Oc1cc(O)c2c(c1)oc(-c1ccc(O)c(O)c1)cc2=O"
 
 st.set_page_config(page_title="WHALES scaffold hopping", page_icon="*", layout="wide")
 
@@ -65,9 +64,9 @@ st.caption(
 
 with st.sidebar:
     st.header("Template")
-    smiles = st.text_area("SMILES", ENGLERIN_A, height=120)
-    if st.button("Reset to englerin A", use_container_width=True):
-        smiles = ENGLERIN_A
+    smiles = st.text_area("SMILES", LUTEOLIN, height=120)
+    if st.button("Reset to luteolin", use_container_width=True):
+        smiles = LUTEOLIN
     n_hits = st.slider("Number of hits", 1, 50, 10)
 
     st.header("Method")

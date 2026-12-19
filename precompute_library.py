@@ -1,7 +1,9 @@
 """Build the screening library cache the Streamlit app loads at startup.
 
 Run once, offline:
-    python precompute_library.py --sdf ../scaffold_hopping_whales/data/library.sdf
+    python precompute_library.py --library path/to/library.smi
+
+Accepts .sdf or .smi (one molecule per line: SMILES then optional name).
 
 Writes library_cache.npz (descriptors + SMILES + names). The app never
 touches the SDF -- 3D embedding for a thousand molecules is far too slow
@@ -17,7 +19,8 @@ from pipeline import build_library
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--sdf", required=True, help="path to the screening library SDF")
+    ap.add_argument("--library", "--sdf", dest="library", required=True,
+                    help="path to the screening library (.sdf or .smi)")
     ap.add_argument("--out", default="library_cache.npz")
     args = ap.parse_args()
 
@@ -29,8 +32,8 @@ def main() -> None:
             last[0] = done
             print(f"  {done}/{total} molecules  ({time.time() - t0:.0f}s)", flush=True)
 
-    print(f"Reading {args.sdf}")
-    library = build_library(args.sdf, progress=progress)
+    print(f"Reading {args.library}")
+    library = build_library(args.library, progress=progress)
 
     np.savez_compressed(
         args.out,

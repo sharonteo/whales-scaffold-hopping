@@ -11,12 +11,13 @@ flags which hits have a different core skeleton from the template.
 
 ```
 pip install -r requirements.txt
-python precompute_library.py --sdf path/to/library.sdf
+python precompute_library.py --library path/to/library.smi
 streamlit run app.py
 ```
 
-The precompute step takes about 40 seconds for 1,000 molecules and writes
-`library_cache.npz`. It must be run before the app starts — 3D embedding for
+The precompute step writes `library_cache.npz`. It accepts either an SDF or a
+`.smi` file (one molecule per line: SMILES, then an optional name, whitespace
+separated). Roughly 40 seconds per 1,000 molecules. It must be run before the app starts — 3D embedding for
 a whole library is far too slow to do inside a web request. The app only
 embeds the one template molecule the user types, which is instant.
 
@@ -27,7 +28,7 @@ embeds the one template molecule the user types, which is instant.
 | `app.py` | Streamlit UI |
 | `pipeline.py` | the science: template prep, descriptors, ranking, scaffolds |
 | `library_io.py` | loads the precomputed cache |
-| `precompute_library.py` | builds the cache from an SDF |
+| `precompute_library.py` | builds the cache from an SDF or .smi |
 | `whales_src/` | the authors' descriptor code, patched for numpy 2 (see PATCHES.md) |
 | `test_against_baseline.py` | compares output to the original notebook |
 

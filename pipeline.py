@@ -28,7 +28,6 @@ from sklearn.metrics.pairwise import euclidean_distances
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "whales_src"))
 import ChemTools as tools          # noqa: E402
 import do_whales                    # noqa: E402
-from ChemTools import prepare_mol_from_sdf  # noqa: E402
 
 RDLogger.DisableLog("rdApp.*")
 
@@ -100,15 +99,52 @@ def compute_whales_safe(mol: Chem.Mol) -> np.ndarray | None:
         return None
 
 
-def build_library(sdf_path: str, progress=None) -> Library:
-    """Read an SDF, embed 3D geometry, and compute WHALES for every molecule.
+def read_smiles_file(path: str) -> list[tuple[Chem.Mol, str]]:
+    """Read a .smi / .txt file: one molecule per line, SMILES then optional name.
 
-    Slow (seconds to minutes depending on library size) -- run this once
-    offline via precompute_library.py, not per web request.
+    Whitespace- or tab-delimited, no header. Unparseable lines are skipped.
     """
-    supplier_2d = Chem.SDMolSupplier(sdf_path)
-    mols_2d = [m for m in supplier_2d]
-    mols_3d = prepare_mol_from_sdf(sdf_path)
+    out = []
+    with open(path, "r", encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line or line.startswith("#"):
+                continue
+            parts = line.split()
+            mol = Chem.MolFromSmiles(parts[0])
+            if mol is None:
+                continue
+            name = parts[1] if len(parts) > 1 else ""
+            mol.SetProp("_Name", name)
+            out.append((mol, name))
+    return out
+
+
+def load_library_molecules(path: str) -> list[tuple[Chem.Mol, str]]:
+    """Read .sdf or .smi/.txt and return (molecule, name) pairs."""
+    suffix = os.path.splitext(path)[1].lower()
+    if suffix in (".smi", ".smiles", ".txt", ".csv"):
+        return read_smiles_file(path)
+    pairs = []
+    for m in Chem.SDMolSupplier(path):
+        if m is None:
+            continue
+        pairs.append((m, m.GetProp("_Name") if m.HasProp("_Name") else ""))
+    return pairs
+
+
+def build_library(path: str, progress=None) -> Library:
+    """Read a library file, embed 3D geometry, and compute WHALES for each molecule.
+
+    Accepts .sdf or .smi. Slow (seconds to hours depending on library size) --
+    run this once offline via precompute_library.py, not per web request.
+    """
+    pairs = load_library_molecules(path)
+    mols_2d = [m for m, _ in pairs]
+    mols_3d = []
+    for m, _ in pairs:
+        prepared, err = tools.prepare_mol(Chem.Mol(m))
+        mols_3d.append(None if err == 1 else prepared)
 
     rows, smiles, names = [], [], []
     labels: list[str] = []
