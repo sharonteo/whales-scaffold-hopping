@@ -8,7 +8,8 @@ import io
 
 import streamlit as st
 from rdkit import Chem
-from rdkit.Chem import Draw
+from rdkit.Chem import Descriptors, Draw, rdMolDescriptors
+from rdkit.Chem.MolStandardize import rdMolStandardize
 from rdkit.Chem.Draw import rdMolDraw2D
 
 from auth import require_password
@@ -54,6 +55,53 @@ def draw(smiles: str, size=(320, 260), highlight_scaffold: bool = False) -> byte
     rdMolDraw2D.PrepareAndDrawMolecule(drawer, mol, highlightAtoms=list(match))
     drawer.FinishDrawing()
     return drawer.GetDrawingText()
+
+
+def identify(smiles: str) -> dict:
+    """Formula, weight and InChIKey for a SMILES, for naming an unknown input.
+
+    InChI support is compiled into RDKit but not guaranteed on every build,
+    so the key is optional.
+    """
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        return {}
+    out = {
+        "formula": rdMolDescriptors.CalcMolFormula(mol),
+        "weight": f"{Descriptors.MolWt(mol):.2f}",
+        "canonical": Chem.MolToSmiles(mol),
+    }
+    try:
+        out["inchikey"] = Chem.MolToInchiKey(mol)
+    except Exception:
+        pass
+    out["key"] = match_key(mol)
+    return out
+
+
+def match_key(mol: Chem.Mol) -> str:
+    """Canonical SMILES with charges neutralised, for comparing structures.
+
+    Library SDFs often store drugs ionised at physiological pH (aspirin as
+    the carboxylate), while a typed SMILES is usually neutral. Without this,
+    the same compound compares as two different ones.
+    """
+    try:
+        return Chem.MolToSmiles(rdMolStandardize.Uncharger().uncharge(Chem.Mol(mol)))
+    except Exception:
+        return Chem.MolToSmiles(mol)
+
+
+@st.cache_resource(show_spinner=False)
+def library_lookup() -> dict:
+    """Neutralised structure -> library name, built once per session."""
+    lib = get_library()
+    table = {}
+    for smiles, name in zip(lib.smiles, lib.names):
+        mol = Chem.MolFromSmiles(smiles)
+        if mol is not None and name:
+            table.setdefault(match_key(mol), name)
+    return table
 
 
 st.title("Scaffold hopping with WHALES descriptors")
@@ -106,6 +154,19 @@ with left:
     png = draw(smiles.strip(), size=(360, 300), highlight_scaffold=True)
     if png:
         st.image(png, caption="core skeleton highlighted")
+    info = identify(smiles.strip())
+    if info:
+        known = library_lookup().get(info.get("key", ""))
+        if known:
+            st.success(f"This is **{known}**, which is in the library.")
+        st.caption(f"{info['formula']} · MW {info['weight']}")
+        if "inchikey" in info:
+            st.caption(f"InChIKey `{info['inchikey']}`")
+            st.markdown(
+                "[Look it up on PubChem]"
+                f"(https://pubchem.ncbi.nlm.nih.gov/#query={info['inchikey']})"
+            )
+
     st.metric("Library size", f"{len(library):,} compounds")
     st.metric("Different scaffold", f"{int(hits['is_hop'].sum())} of {len(hits)}")
 
